@@ -43,7 +43,7 @@ def build_tables(spark: SparkSession, silver: str) -> dict:
     days_late = F.datediff("order_delivered_customer_date", "order_estimated_delivery_date")
 
     fact_orders = (
-        orders.join(customers.select("customer_id", "customer_unique_id"), "customer_id", "left")
+        orders.join(customers.select("customer_id", "customer_unique_id", "customer_state"), "customer_id", "left")
         .join(item_totals, "order_id", "left")
         .join(payment_totals, "order_id", "left")
         .join(reviews, "order_id", "left")
@@ -51,6 +51,7 @@ def build_tables(spark: SparkSession, silver: str) -> dict:
             "order_id",
             "customer_id",
             "customer_unique_id",
+            "customer_state",
             "order_status",
             _date_key("order_purchase_timestamp").alias("purchase_date_key"),
             "order_purchase_timestamp",
@@ -127,7 +128,6 @@ def build_tables(spark: SparkSession, silver: str) -> dict:
     month = F.date_format("order_purchase_timestamp", "yyyy-MM").alias("month")
     agg_delivery = (
         fact_orders.where("is_late is not null")
-        .join(dim_customers.select("customer_unique_id", "customer_state"), "customer_unique_id", "left")
         .groupBy(month, "customer_state")
         .agg(
             F.count("*").alias("delivered_orders"),
