@@ -8,4 +8,4 @@ duckdb
 pytest
 scikit-learn
 pyarrow
-pyspark
+pyspark==3.5.6
