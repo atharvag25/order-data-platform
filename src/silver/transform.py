@@ -8,6 +8,7 @@ Kept rows carry flagged rule ids in dq_flags; removed rows go to quarantine
 with their original text values, dq_rule and dq_reason.
 """
 import argparse
+import json
 import os
 import sys
 from datetime import date, timedelta
@@ -63,7 +64,15 @@ EXTRA_TRANSLATIONS = [
     ("unknown", "unknown"),
 ]
 
-ISSUE_SCHEMA = "_row_id long, dq_rule string, dq_reason string, drop_row boolean"
+ISSUE_SCHEMA = "array<struct<_row_id:bigint,dq_rule:string,dq_reason:string,drop_row:boolean>>"
+
+
+def issues_frame(spark: SparkSession, issues: list) -> DataFrame:
+    """Build the issues table inside Spark; createDataFrame is slow on Windows."""
+    names = ("_row_id", "dq_rule", "dq_reason", "drop_row")
+    payload = json.dumps([dict(zip(names, issue)) for issue in issues])
+    rows = F.explode(F.from_json(F.lit(payload), ISSUE_SCHEMA))
+    return spark.range(1).select(rows.alias("r")).select("r.*")
 
 
 def _issues(found, drop=None) -> list:
@@ -144,7 +153,7 @@ def to_pandas(df: DataFrame):
 def split(spark: SparkSession, df: DataFrame, table: str, issues: list):
     """Return (clean typed rows, quarantined original rows)."""
     found = (
-        spark.createDataFrame(issues, ISSUE_SCHEMA)
+        issues_frame(spark, issues)
         .groupBy("_row_id")
         .agg(
             F.max("drop_row").alias("drop_row"),
