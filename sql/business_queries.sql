@@ -128,3 +128,81 @@ FROM fact_orders
 WHERE is_late IS NOT NULL
 GROUP BY is_late
 ORDER BY is_late;
+-- Q11: Average days per delivery stage, late vs on-time.
+SELECT is_late,
+       COUNT(*) AS orders,
+       ROUND(AVG(date_diff('second', order_purchase_timestamp, order_approved_at)) / 86400, 1) AS approval_days,
+       ROUND(AVG(date_diff('second', order_approved_at, order_delivered_carrier_date)) / 86400, 1) AS handover_days,
+       ROUND(AVG(date_diff('second', order_delivered_carrier_date, order_delivered_customer_date)) / 86400, 1) AS carrier_days
+FROM fact_orders
+WHERE is_late IS NOT NULL
+GROUP BY is_late
+ORDER BY is_late;
+
+-- Q12: Late rate when the seller missed vs met the shipping limit.
+WITH limits AS (
+    SELECT order_id, MIN(shipping_limit_date) AS shipping_limit
+    FROM fact_order_items
+    GROUP BY order_id
+)
+SELECT f.order_delivered_carrier_date > l.shipping_limit AS missed_shipping_limit,
+       COUNT(*) AS orders,
+       ROUND(100.0 * COUNT(*) FILTER (WHERE f.is_late) / COUNT(*), 1) AS late_pct
+FROM fact_orders f
+JOIN limits l ON l.order_id = f.order_id
+WHERE f.is_late IS NOT NULL AND f.order_delivered_carrier_date IS NOT NULL
+GROUP BY missed_shipping_limit
+ORDER BY missed_shipping_limit;
+
+-- Q13: Late rate, same-state vs cross-state (single-seller orders).
+WITH single_seller AS (
+    SELECT order_id, MIN(seller_id) AS seller_id
+    FROM fact_order_items
+    GROUP BY order_id
+    HAVING COUNT(DISTINCT seller_id) = 1
+)
+SELECT f.customer_state = s.seller_state AS same_state,
+       COUNT(*) AS orders,
+       ROUND(AVG(f.delivery_days), 1) AS avg_delivery_days,
+       ROUND(100.0 * COUNT(*) FILTER (WHERE f.is_late) / COUNT(*), 1) AS late_pct
+FROM fact_orders f
+JOIN single_seller o ON o.order_id = f.order_id
+JOIN dim_sellers s ON s.seller_id = o.seller_id
+WHERE f.is_late IS NOT NULL
+GROUP BY same_state
+ORDER BY same_state;
+
+-- Q14: Sellers with the highest late rate (100+ delivered orders).
+WITH seller_orders AS (
+    SELECT DISTINCT seller_id, order_id
+    FROM fact_order_items
+)
+SELECT o.seller_id,
+       COUNT(*) AS delivered_orders,
+       ROUND(100.0 * COUNT(*) FILTER (WHERE f.is_late) / COUNT(*), 1) AS late_pct
+FROM seller_orders o
+JOIN fact_orders f ON f.order_id = o.order_id
+WHERE f.is_late IS NOT NULL
+GROUP BY o.seller_id
+HAVING COUNT(*) >= 100
+ORDER BY late_pct DESC, delivered_orders DESC
+LIMIT 10;
+
+-- Q15: Late rate by product category (500+ delivered orders).
+WITH category_orders AS (
+    SELECT DISTINCT
+           COALESCE(p.product_category_name_english, p.product_category_name, 'unknown') AS category,
+           i.order_id
+    FROM fact_order_items i
+    LEFT JOIN dim_products p ON p.product_id = i.product_id
+)
+SELECT c.category,
+       COUNT(*) AS delivered_orders,
+       ROUND(100.0 * COUNT(*) FILTER (WHERE f.is_late) / COUNT(*), 1) AS late_pct
+FROM category_orders c
+JOIN fact_orders f ON f.order_id = c.order_id
+WHERE f.is_late IS NOT NULL
+GROUP BY c.category
+HAVING COUNT(*) >= 500
+ORDER BY late_pct DESC
+LIMIT 10;
