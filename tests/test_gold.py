@@ -86,3 +86,13 @@ def test_failed_build_keeps_the_previous_gold(spark, tmp_path):
     with pytest.raises(ValueError, match="unknown product_id"):
         build.build(spark, silver, gold)
     assert spark.read.parquet(f"{gold}/fact_order_items").first()["product_id"] == "p1"
+
+def test_publish_keeps_one_previous_gold(spark, tmp_path):
+    silver, gold = (tmp_path / "silver").as_posix(), (tmp_path / "gold").as_posix()
+    make_silver(spark, silver)
+    build.build(spark, silver, gold)
+    build.build(spark, silver, gold)
+
+    assert spark.read.parquet(f"{gold}_previous/fact_orders").count() == 3
+    assert not (tmp_path / "gold_staging").exists()
+    assert not (tmp_path / "gold" / "gold_staging").exists()

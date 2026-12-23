@@ -4,12 +4,11 @@ Usage:
     python -m src.gold.build
 
 A full rebuild, so reruns cannot duplicate rows. Tables are written to a staging
-folder and swapped in only after every check passes (local filesystem only; the
-S3 version will need a different publish step).
+folder and published only after every check passes. The old gold is kept in
+<gold>_previous. Publishing uses the Hadoop filesystem API, so it works for local
+and s3:// paths. It is not atomic: on S3 a rename copies and deletes objects.
 """
 import argparse
-import shutil
-from pathlib import Path
 
 from pyspark.sql import DataFrame, SparkSession, Window
 from pyspark.sql import functions as F
@@ -190,19 +189,34 @@ def check(spark: SparkSession, silver: str, tables: dict) -> None:
         raise ValueError("; ".join(problems))
 
 
+def publish(spark: SparkSession, staging: str, gold: str) -> None:
+    """Move staging to gold, keeping the old gold in <gold>_previous."""
+    path = spark._jvm.org.apache.hadoop.fs.Path
+    fs = path(gold).getFileSystem(spark._jsc.hadoopConfiguration())
+    previous = f"{gold}_previous"
+
+    had_gold = fs.exists(path(gold))
+    if had_gold:
+        fs.delete(path(previous), True)
+        if not fs.rename(path(gold), path(previous)):
+            raise RuntimeError(f"could not move {gold} to {previous}")
+    if not fs.rename(path(staging), path(gold)):
+        if had_gold:
+            fs.rename(path(previous), path(gold))
+        raise RuntimeError(f"could not publish {staging} to {gold}")
+
+
 def build(spark: SparkSession, silver: str, gold: str) -> dict:
     tables = build_tables(spark, silver)
     check(spark, silver, tables)
 
     staging = f"{gold}_staging"
-    shutil.rmtree(staging, ignore_errors=True)
     counts = {}
     for name, df in tables.items():
         df.write.mode("overwrite").parquet(f"{staging}/{name}")
         counts[name] = spark.read.parquet(f"{staging}/{name}").count()
 
-    shutil.rmtree(gold, ignore_errors=True)
-    Path(staging).rename(gold)
+    publish(spark, staging, gold)
     return counts
 
 
