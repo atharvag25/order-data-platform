@@ -1,12 +1,45 @@
 {
   "Comment": "Order pipeline: Bronze -> Silver -> Gold",
   "QueryLanguage": "JSONPath",
-  "StartAt": "Bronze",
+  "StartAt": "CheckDates",
   "States": {
+    "CheckDates": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "And": [
+            { "Variable": "$.start", "IsPresent": true },
+            { "Variable": "$.end", "IsPresent": true }
+          ],
+          "Next": "Bronze"
+        },
+        {
+          "And": [
+            { "Not": { "Variable": "$.start", "IsPresent": true } },
+            { "Not": { "Variable": "$.end", "IsPresent": true } }
+          ],
+          "Next": "DefaultDates"
+        }
+      ],
+      "Default": "BadInput"
+    },
+    "DefaultDates": {
+      "Type": "Pass",
+      "Result": { "start": "2017-01-01", "end": "2017-01-07" },
+      "Next": "Bronze"
+    },
+    "BadInput": {
+      "Type": "Fail",
+      "Error": "BadInput",
+      "Cause": "Give both start and end, or neither"
+    },
     "Bronze": {
       "Type": "Task",
       "Resource": "arn:aws:states:::glue:startJobRun.sync",
-      "Parameters": { "JobName": "order-platform-bronze" },
+      "Parameters": {
+        "JobName": "order-platform-bronze",
+        "Arguments": { "--start.$": "$.start", "--end.$": "$.end" }
+      },
       "Retry": [{
         "ErrorEquals": ["Glue.ConcurrentRunsExceededException", "Glue.InternalServiceException", "Glue.OperationTimeoutException"],
         "IntervalSeconds": 60,
@@ -19,7 +52,10 @@
     "Silver": {
       "Type": "Task",
       "Resource": "arn:aws:states:::glue:startJobRun.sync",
-      "Parameters": { "JobName": "order-platform-silver" },
+      "Parameters": {
+        "JobName": "order-platform-silver",
+        "Arguments": { "--start.$": "$.start", "--end.$": "$.end" }
+      },
       "Retry": [{
         "ErrorEquals": ["Glue.ConcurrentRunsExceededException", "Glue.InternalServiceException", "Glue.OperationTimeoutException"],
         "IntervalSeconds": 60,
