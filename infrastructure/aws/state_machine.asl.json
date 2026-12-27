@@ -21,17 +21,21 @@
           "Next": "DefaultDates"
         }
       ],
-      "Default": "BadInput"
+      "Default": "MarkBadInput"
     },
     "DefaultDates": {
       "Type": "Pass",
       "Result": { "start": "2017-01-01", "end": "2017-01-07" },
       "Next": "Bronze"
     },
-    "BadInput": {
-      "Type": "Fail",
-      "Error": "BadInput",
-      "Cause": "Give both start and end, or neither"
+    "MarkBadInput": {
+      "Type": "Pass",
+      "Result": {
+        "start": null,
+        "end": null,
+        "error": { "Error": "BadInput", "Cause": "Give both start and end, or neither" }
+      },
+      "Next": "RecordFailure"
     },
     "Bronze": {
       "Type": "Task",
@@ -46,6 +50,7 @@
         "MaxAttempts": 2,
         "BackoffRate": 2
       }],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "RecordFailure" }],
       "ResultPath": null,
       "Next": "Silver"
     },
@@ -62,6 +67,7 @@
         "MaxAttempts": 2,
         "BackoffRate": 2
       }],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "RecordFailure" }],
       "ResultPath": null,
       "Next": "Gold"
     },
@@ -75,8 +81,52 @@
         "MaxAttempts": 2,
         "BackoffRate": 2
       }],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "RecordFailure" }],
+      "ResultPath": null,
+      "Next": "RecordSuccess"
+    },
+    "RecordSuccess": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::aws-sdk:s3:putObject",
+      "Parameters": {
+        "Bucket": "<bucket>",
+        "Key.$": "States.Format('pipeline_metadata/run_history/{}.jsonl', $$.Execution.Name)",
+        "Body": {
+          "run_id.$": "$$.Execution.Name",
+          "status": "success",
+          "start.$": "$.start",
+          "end.$": "$.end",
+          "started_at.$": "$$.Execution.StartTime",
+          "ended_at.$": "$$.State.EnteredTime"
+        }
+      },
       "ResultPath": null,
       "End": true
+    },
+    "RecordFailure": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::aws-sdk:s3:putObject",
+      "Parameters": {
+        "Bucket": "<bucket>",
+        "Key.$": "States.Format('pipeline_metadata/run_history/{}.jsonl', $$.Execution.Name)",
+        "Body": {
+          "run_id.$": "$$.Execution.Name",
+          "status": "failed",
+          "start.$": "$.start",
+          "end.$": "$.end",
+          "started_at.$": "$$.Execution.StartTime",
+          "ended_at.$": "$$.State.EnteredTime",
+          "error.$": "$.error"
+        }
+      },
+      "ResultPath": null,
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "ResultPath": null, "Next": "Failed" }],
+      "Next": "Failed"
+    },
+    "Failed": {
+      "Type": "Fail",
+      "ErrorPath": "$.error.Error",
+      "CausePath": "$.error.Cause"
     }
   }
 }
