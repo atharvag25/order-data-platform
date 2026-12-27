@@ -40,12 +40,15 @@ def _tool(name, description, properties=None, required=()):
 
 
 TEXT = {"type": "string"}
+OPTIONAL_TEXT = {"type": ["string", "null"]}
 TOOL_SPECS = [
     _tool("describe_tables", "Column descriptions for one Gold table.", {"table": TEXT}, ["table"]),
     _tool("run_guarded_sql", "Run one Athena SELECT.", {"sql": TEXT}, ["sql"]),
-    _tool("get_run_history", "Latest cloud pipeline runs, newest first.", {"limit": {"type": "integer"}}),
+    _tool("get_run_history", "Latest cloud pipeline runs, newest first.", {"limit": {"type": ["integer", "null"]}}),
     _tool("get_quarantine_report", "Rejected rows by table and rule. Dates are yyyy-MM-dd batch dates.",
-          {"start": TEXT, "end": TEXT}),
+          {"start": OPTIONAL_TEXT, "end": OPTIONAL_TEXT}),    _tool("get_run_history", "Latest cloud pipeline runs, newest first.", {"limit": {"type": "integer"}}),
+    _tool("get_quarantine_report", "Rejected rows by table and rule. Dates are yyyy-MM-dd batch dates.",
+          {"start": OPTIONAL_TEXT, "end": OPTIONAL_TEXT}),
 ]
 
 
@@ -65,7 +68,10 @@ Rules:
 - 2016 and 2018-09 to 2018-10 have very few orders; leave them out of rate rankings and say so.
 - State only numbers returned by a tool. Do not claim causes.
 - If the question is out of scope, asks for personal data, or asks to change anything, reply starting with "REFUSE:" and a one-line reason.
-- Answer in plain English, briefly."""
+- Answer in plain English, briefly.
+- agg_ tables have several rows per month: SUM and GROUP BY to your level before ranking.
+- is_late is boolean: write WHERE is_late, never is_late = 1.
+- To count people by behaviour, GROUP BY the ID in a subquery without selecting it, then count the rows outside."""
 
 
 def call_llm(messages):
