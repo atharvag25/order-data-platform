@@ -228,3 +228,5 @@ data/
 src.zip
 
 logs/
+
+.vscode/
