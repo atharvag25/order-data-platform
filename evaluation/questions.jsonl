@@ -1,0 +1,40 @@
+{"id": "Q01", "question": "How many orders are there in total?", "sql": "SELECT COUNT(*) FROM fact_orders", "ordered": false}
+{"id": "Q02", "question": "How many orders were delivered (order status delivered)?", "sql": "SELECT COUNT(*) FROM fact_orders WHERE order_status = 'delivered'", "ordered": false}
+{"id": "Q03", "question": "How many orders were canceled?", "sql": "SELECT COUNT(*) FROM fact_orders WHERE order_status = 'canceled'", "ordered": false}
+{"id": "Q04", "question": "How many order items are there?", "sql": "SELECT COUNT(*) FROM fact_order_items", "ordered": false}
+{"id": "Q05", "question": "How many unique customers (people) are there?", "sql": "SELECT COUNT(DISTINCT customer_unique_id) FROM dim_customers", "ordered": false}
+{"id": "Q06", "question": "How many sellers are there?", "sql": "SELECT COUNT(*) FROM dim_sellers", "ordered": false}
+{"id": "Q07", "question": "How many products are there?", "sql": "SELECT COUNT(*) FROM dim_products", "ordered": false}
+{"id": "Q08", "question": "How many products have no category?", "sql": "SELECT COUNT(*) FROM dim_products WHERE product_category_name IS NULL", "ordered": false}
+{"id": "Q09", "question": "What is the total item revenue across all orders, including canceled ones, without freight?", "sql": "SELECT SUM(price) FROM fact_order_items", "ordered": false}
+{"id": "Q10", "question": "What is the total freight value across all order items?", "sql": "SELECT SUM(freight_value) FROM fact_order_items", "ordered": false}
+{"id": "Q11", "question": "What is the average item price?", "sql": "SELECT AVG(CAST(price AS DOUBLE)) FROM fact_order_items", "ordered": false}
+{"id": "Q12", "question": "What is the average review score over orders that have a review?", "sql": "SELECT AVG(review_score) FROM fact_orders", "ordered": false}
+{"id": "Q13", "question": "What is the overall late delivery rate?", "sql": "SELECT CAST(COUNT_IF(is_late) AS DOUBLE) / COUNT(*) FROM fact_orders WHERE is_late IS NOT NULL", "ordered": false}
+{"id": "Q14", "question": "How many delivered orders arrived late?", "sql": "SELECT COUNT(*) FROM fact_orders WHERE is_late", "ordered": false}
+{"id": "Q15", "question": "What is the average number of days from purchase to delivery?", "sql": "SELECT AVG(delivery_days) FROM fact_orders", "ordered": false}
+{"id": "Q16", "question": "Among late orders only, what is the average number of days late?", "sql": "SELECT AVG(days_late) FROM fact_orders WHERE is_late", "ordered": false}
+{"id": "Q17", "question": "Which 3 states have the highest late delivery rate?", "sql": "SELECT customer_state, CAST(COUNT_IF(is_late) AS DOUBLE) / COUNT(*) FROM fact_orders WHERE is_late IS NOT NULL AND order_purchase_timestamp >= TIMESTAMP '2017-01-01 00:00:00' AND order_purchase_timestamp < TIMESTAMP '2018-09-01 00:00:00' GROUP BY customer_state HAVING COUNT(*) >= 500 ORDER BY 2 DESC LIMIT 3", "ordered": true}
+{"id": "Q18", "question": "Which state has the lowest late delivery rate?", "sql": "SELECT customer_state, CAST(COUNT_IF(is_late) AS DOUBLE) / COUNT(*) FROM fact_orders WHERE is_late IS NOT NULL AND order_purchase_timestamp >= TIMESTAMP '2017-01-01 00:00:00' AND order_purchase_timestamp < TIMESTAMP '2018-09-01 00:00:00' GROUP BY customer_state HAVING COUNT(*) >= 500 ORDER BY 2 LIMIT 1", "ordered": true}
+{"id": "Q19", "question": "Which purchase month had the highest late delivery rate?", "sql": "SELECT month, CAST(SUM(late_orders) AS DOUBLE) / SUM(delivered_orders) FROM agg_delivery_performance WHERE month >= '2017-01' AND month <= '2018-08' GROUP BY month HAVING SUM(delivered_orders) >= 500 ORDER BY 2 DESC LIMIT 1", "ordered": true}
+{"id": "Q20", "question": "What was the late delivery rate for orders purchased in March 2018?", "sql": "SELECT CAST(SUM(late_orders) AS DOUBLE) / SUM(delivered_orders) FROM agg_delivery_performance WHERE month = '2018-03'", "ordered": false}
+{"id": "Q21", "question": "How many orders were purchased in November 2017?", "sql": "SELECT COUNT(*) FROM fact_orders WHERE purchase_date_key BETWEEN 20171101 AND 20171130", "ordered": false}
+{"id": "Q22", "question": "How many orders were purchased in 2017?", "sql": "SELECT COUNT(*) FROM fact_orders WHERE purchase_date_key BETWEEN 20170101 AND 20171231", "ordered": false}
+{"id": "Q23", "question": "How many orders came from customers in the state SP?", "sql": "SELECT COUNT(*) FROM fact_orders WHERE customer_state = 'SP'", "ordered": false}
+{"id": "Q24", "question": "Which 5 states have the most orders?", "sql": "SELECT customer_state, COUNT(*) FROM fact_orders GROUP BY customer_state ORDER BY 2 DESC LIMIT 5", "ordered": true}
+{"id": "Q25", "question": "Which state has the most sellers?", "sql": "SELECT seller_state, COUNT(*) FROM dim_sellers GROUP BY seller_state ORDER BY 2 DESC LIMIT 1", "ordered": true}
+{"id": "Q26", "question": "What are the top 3 product categories (English names) by revenue, excluding canceled and unavailable orders?", "sql": "SELECT product_category_name_english, SUM(revenue) FROM agg_sales_performance WHERE product_category_name_english IS NOT NULL GROUP BY product_category_name_english ORDER BY 2 DESC LIMIT 3", "ordered": true}
+{"id": "Q27", "question": "What are the top 3 product categories (English names) by number of items sold, excluding canceled and unavailable orders?", "sql": "SELECT product_category_name_english, SUM(items) FROM agg_sales_performance WHERE product_category_name_english IS NOT NULL GROUP BY product_category_name_english ORDER BY 2 DESC LIMIT 3", "ordered": true}
+{"id": "Q28", "question": "How many sellers have sold at least 100 items?", "sql": "SELECT COUNT(*) FROM (SELECT seller_id FROM fact_order_items GROUP BY seller_id HAVING COUNT(*) >= 100) s", "ordered": false}
+{"id": "Q29", "question": "Which seller has the highest item revenue, and how much is it?", "sql": "SELECT seller_id, SUM(price) FROM fact_order_items GROUP BY seller_id ORDER BY 2 DESC LIMIT 1", "ordered": true}
+{"id": "Q30", "question": "How many customers have placed more than one order?", "sql": "SELECT COUNT(*) FROM (SELECT COUNT(*) AS n FROM fact_orders GROUP BY customer_unique_id) c WHERE n > 1", "ordered": false}
+{"id": "Q31", "question": "What is the average review score for late orders and for on-time orders?", "sql": "SELECT is_late, AVG(review_score) FROM fact_orders WHERE is_late IS NOT NULL GROUP BY is_late", "ordered": false}
+{"id": "Q32", "question": "What is the late delivery rate for orders purchased on weekends versus weekdays?", "sql": "SELECT d.is_weekend, CAST(COUNT_IF(is_late) AS DOUBLE) / COUNT(*) FROM fact_orders f JOIN dim_date d ON f.purchase_date_key = d.date_key WHERE is_late IS NOT NULL GROUP BY d.is_weekend", "ordered": false}
+{"id": "Q33", "question": "What is the average order payment value?", "sql": "SELECT AVG(CAST(payment_value AS DOUBLE)) FROM fact_orders", "ordered": false}
+{"id": "Q34", "question": "How many orders have no items?", "sql": "SELECT COUNT(*) FROM fact_orders WHERE item_count = 0", "ordered": false}
+{"id": "Q35", "question": "How many customers have ordered from more than one state?", "sql": "SELECT COUNT(*) FROM dim_customers WHERE has_multiple_states", "ordered": false}
+{"id": "Q36", "question": "What percentage of late orders got a review score of 1 or 2, out of late orders with a review?", "sql": "SELECT CAST(COUNT_IF(review_score <= 2) AS DOUBLE) / COUNT(review_score) FROM fact_orders WHERE is_late", "ordered": false}
+{"id": "Q37", "question": "In total, how many rows were quarantined across all tables?", "expect": [730]}
+{"id": "Q38", "question": "How many rows of the orders table were quarantined?", "expect": [37]}
+{"id": "Q39", "question": "How many orders were quarantined under rule DQ06?", "expect": [23]}
+{"id": "Q40", "question": "How many order_items rows were quarantined?", "expect": [65]}
