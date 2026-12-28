@@ -230,3 +230,6 @@ src.zip
 logs/
 
 .vscode/
+
+dashboards*/
+*.zip
