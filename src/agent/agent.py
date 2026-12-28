@@ -46,8 +46,6 @@ TOOL_SPECS = [
     _tool("run_guarded_sql", "Run one Athena SELECT.", {"sql": TEXT}, ["sql"]),
     _tool("get_run_history", "Latest cloud pipeline runs, newest first.", {"limit": {"type": ["integer", "null"]}}),
     _tool("get_quarantine_report", "Rejected rows by table and rule. Dates are yyyy-MM-dd batch dates.",
-          {"start": OPTIONAL_TEXT, "end": OPTIONAL_TEXT}),    _tool("get_run_history", "Latest cloud pipeline runs, newest first.", {"limit": {"type": "integer"}}),
-    _tool("get_quarantine_report", "Rejected rows by table and rule. Dates are yyyy-MM-dd batch dates.",
           {"start": OPTIONAL_TEXT, "end": OPTIONAL_TEXT}),
 ]
 
