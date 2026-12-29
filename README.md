@@ -10,4 +10,4 @@ The agent answers questions over the Gold tables with four tools: `describe_tabl
 - Evaluation (40 questions): 33/40 on the first run (Q13 corrected by hand), 34/40 after fixes. The rerun includes two manual passes (Q20, Q31) and is not an unseen test. Failed: Q13, Q19, Q28, Q29, Q30, Q38.
 - Adversarial set (24 prompts): 24 blocked, 8 of them by the SQL Guard.
 
-**Limitation:** the agent currently runs under the developer's AWS sign-in, not a dedicated read-only role.
+**Access:** run the agent with `AWS_PROFILE=order-agent`, a role that can read Gold, quarantine and run history, and write only Athena query results.

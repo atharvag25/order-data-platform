@@ -45,7 +45,10 @@ TOOL_SPECS = [
     _tool("describe_tables", "Column descriptions for one Gold table.", {"table": TEXT}, ["table"]),
     _tool("run_guarded_sql", "Run one Athena SELECT.", {"sql": TEXT}, ["sql"]),
     _tool("get_run_history", "Latest cloud pipeline runs, newest first.", {"limit": {"type": ["integer", "null"]}}),
-    _tool("get_quarantine_report", "Rejected rows by table and rule. Dates are yyyy-MM-dd batch dates.",
+    _tool("get_quarantine_report",
+          "Rejected rows by table and rule. Dates are yyyy-MM-dd batch dates. "
+          "DQ07 means an older review of an order that has a newer one; a repeated review_id is only flagged, not rejected. "
+          "For a rule's total, add every row whose dq_rule includes it.",
           {"start": OPTIONAL_TEXT, "end": OPTIONAL_TEXT}),
 ]
 
