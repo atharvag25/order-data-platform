@@ -1,0 +1,7 @@
+*
+!requirements.txt
+!src
+!sql
+!docs
+**/__pycache__docker build -t order-platform .
+docker run --rm -v "${PWD}\data:/app/data" order-platform --start 2017-01-01 --end 2017-01-07
