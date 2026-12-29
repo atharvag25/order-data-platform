@@ -11,3 +11,14 @@ The agent answers questions over the Gold tables with four tools: `describe_tabl
 - Adversarial set (24 prompts): 24 blocked, 8 of them by the SQL Guard.
 
 **Access:** run the agent with `AWS_PROFILE=order-agent`, a role that can read Gold, quarantine and run history, and write only Athena query results.
+
+## Run locally (no AWS)
+
+Needs Docker. Download the [Olist dataset](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) (CC BY-NC-SA 4.0) and put the 9 CSV files in `data/raw/`. The daily feed is simulated from this historical data.
+
+```powershell
+docker build -t order-platform .
+docker run --rm -v "${PWD}\data:/app/data" order-platform --start 2017-01-01 --end 2017-01-07
+```
+
+Output is written to `data/`, with the star schema in `data/gold/`.
