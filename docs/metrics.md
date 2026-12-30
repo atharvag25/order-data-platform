@@ -36,7 +36,7 @@ Measured values only, with the date and method. The daily feed is simulated from
 | Redeploy | New stack created from the repo; full pipeline run succeeded. Uploads needed reruns on a slow connection | 2026-12-30 | `deploy.ps1`, Step Functions, Athena |
 | Data scanned, partitioned vs not | 4.69 KB vs 1.33 MB (benchmark copy, one-month query) | 2026-12-27 | Athena |
 | Query time, partitioned vs not | 387 ms vs 499 ms; too small a difference to claim a speed-up | 2026-12-27 | Athena, result reuse off |
-| Cost | $0.61 (Glue $0.58, S3 $0.04), credits excluded. Partial: later runs not yet included | 2026-12-27 | Cost Explorer |
+| Cost | $1.29 (Glue $1.03, S3 $0.25, Athena $0.01), month to date; not final until teardown | 2026-12-30 | Cost Explorer |
 
 ## Analytics agent
 
