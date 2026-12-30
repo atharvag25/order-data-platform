@@ -51,7 +51,7 @@ Both evaluation runs and the adversarial run predate the move of quarantine rule
 
 ## Business results
 
-Delivered orders. Associations, not causes. Queries: `sql/business_queries.sql`.
+Delivered orders. Associations, not causes. Queries: `sql/business_queries.sql` (DuckDB); `sql/athena_business_queries.sql` run on Athena on 2026-12-30 with matching results.
 
 | Metric | Value |
 |---|---|

@@ -64,7 +64,7 @@ Delivered orders, full history. These are associations, not causes.
 | Late rate, shipping limit met vs missed | 5.4% vs 20.8% |
 | Late rate, same-state vs cross-state (single-seller orders) | 4.6% vs 8.1% |
 
-The queries are in [sql/business_queries.sql](sql/business_queries.sql) (DuckDB).
+The 15 queries are in [sql/business_queries.sql](sql/business_queries.sql) (DuckDB) and [sql/athena_business_queries.sql](sql/athena_business_queries.sql) (Athena).
 
 In a separate benchmark copy of `fact_orders`, partitioning by month cut data scanned for a one-month query from 1.33 MB to 4.69 KB. The production Gold tables are not partitioned.
 
