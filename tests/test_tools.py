@@ -42,3 +42,13 @@ def test_run_history_newest_first_with_short_error():
 def test_quarantine_rejects_bad_dates():
     with pytest.raises(ValueError):
         tools.get_quarantine_report(start="2017' OR '1'='1", athena=object())
+
+def test_quarantine_rule_totals(monkeypatch):
+    rows = [
+        ["order_reviews", "DQ07,PARENT", "a", "1"],
+        ["order_reviews", "PARENT", "b", "36"],
+        ["order_reviews", "DQ07", "c", "382"],
+        ["order_reviews", "DQ07", "d", "169"],
+    ]
+    monkeypatch.setattr(tools, "_query", lambda sql, athena=None: ([], rows, 0))
+    assert tools.get_quarantine_report()["rule_totals"] == {"DQ07": 552, "PARENT": 37}

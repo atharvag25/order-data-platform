@@ -48,7 +48,7 @@ TOOL_SPECS = [
     _tool("get_quarantine_report",
           "Rejected rows by table and rule. Dates are yyyy-MM-dd batch dates. "
           "DQ07 means an older review of an order that has a newer one; a repeated review_id is only flagged, not rejected. "
-          "For a rule's total, add every row whose dq_rule includes it.",
+          "For a rule's total, use rule_totals (all tables); do not add the rows yourself.",
           {"start": OPTIONAL_TEXT, "end": OPTIONAL_TEXT}),
 ]
 

@@ -103,4 +103,8 @@ def get_quarantine_report(start=None, end=None, athena=None):
         for t in QUARANTINED
     )
     columns, rows, _ = _query(sql, athena)
-    return {"columns": columns, "rows": rows}
+    totals = {}
+    for _table, rules, _reason, count in rows:
+        for rule in rules.split(","):  # a row can break several rules
+            totals[rule] = totals.get(rule, 0) + int(count)
+    return {"rule_totals": totals, "columns": columns, "rows": rows}
