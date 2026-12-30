@@ -1,0 +1,264 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Order Reliability Platform
+
+Parameters:
+  AlertEmail:
+    Type: String
+    Default: ""
+    Description: Email for failure alerts (optional; confirm the SNS email after deploy)
+
+Conditions:
+  HasEmail: !Not [!Equals [!Ref AlertEmail, ""]]
+
+Resources:
+  DataBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub order-platform-${AWS::AccountId}-${AWS::Region}
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  GlueRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: order-platform-glue
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - {Effect: Allow, Principal: {Service: glue.amazonaws.com}, Action: "sts:AssumeRole"}
+      Policies:
+        - PolicyName: glue-jobs
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ["s3:ListBucket", "s3:GetBucketLocation"]
+                Resource: !GetAtt DataBucket.Arn
+              - Effect: Allow
+                Action: ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+                Resource: !Sub ${DataBucket.Arn}/*
+              - Effect: Allow
+                Action: ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"]
+                Resource: !Sub arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws-glue/*
+              - Effect: Allow
+                Action: "cloudwatch:PutMetricData"
+                Resource: "*"
+                Condition: {StringEquals: {"cloudwatch:namespace": Glue}}
+
+  BronzeJob:
+    Type: AWS::Glue::Job
+    Properties:
+      Name: order-platform-bronze
+      Role: !GetAtt GlueRole.Arn
+      GlueVersion: "5.1"
+      WorkerType: G.1X
+      NumberOfWorkers: 2
+      Timeout: 10
+      MaxRetries: 0
+      Command: {Name: glueetl, PythonVersion: "3", ScriptLocation: !Sub "s3://${DataBucket}/scripts/glue_bronze.py"}
+      DefaultArguments:
+        "--extra-py-files": !Sub s3://${DataBucket}/scripts/src.zip
+        "--TempDir": !Sub s3://${DataBucket}/temporary/
+        "--enable-continuous-cloudwatch-log": "true"
+        "--enable-metrics": "true"
+        "--landing": !Sub s3://${DataBucket}/raw
+        "--bronze": !Sub s3://${DataBucket}/bronze
+        "--start": "2017-01-01"
+        "--end": "2017-01-07"
+
+  SilverJob:
+    Type: AWS::Glue::Job
+    Properties:
+      Name: order-platform-silver
+      Role: !GetAtt GlueRole.Arn
+      GlueVersion: "5.1"
+      WorkerType: G.1X
+      NumberOfWorkers: 2
+      Timeout: 10
+      MaxRetries: 0
+      Command: {Name: glueetl, PythonVersion: "3", ScriptLocation: !Sub "s3://${DataBucket}/scripts/glue_silver.py"}
+      DefaultArguments:
+        "--extra-py-files": !Sub s3://${DataBucket}/scripts/src.zip
+        "--TempDir": !Sub s3://${DataBucket}/temporary/
+        "--enable-continuous-cloudwatch-log": "true"
+        "--enable-metrics": "true"
+        "--bronze": !Sub s3://${DataBucket}/bronze
+        "--silver": !Sub s3://${DataBucket}/silver
+        "--quarantine": !Sub s3://${DataBucket}/quarantine
+        "--start": "2017-01-01"
+        "--end": "2017-01-07"
+
+  GoldJob:
+    Type: AWS::Glue::Job
+    Properties:
+      Name: order-platform-gold
+      Role: !GetAtt GlueRole.Arn
+      GlueVersion: "5.1"
+      WorkerType: G.1X
+      NumberOfWorkers: 2
+      Timeout: 10
+      MaxRetries: 0
+      Command: {Name: glueetl, PythonVersion: "3", ScriptLocation: !Sub "s3://${DataBucket}/scripts/glue_gold.py"}
+      DefaultArguments:
+        "--extra-py-files": !Sub s3://${DataBucket}/scripts/src.zip
+        "--TempDir": !Sub s3://${DataBucket}/temporary/
+        "--enable-continuous-cloudwatch-log": "true"
+        "--enable-metrics": "true"
+        "--silver": !Sub s3://${DataBucket}/silver
+        "--gold": !Sub s3://${DataBucket}/gold
+
+  StateMachineRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: order-platform-states
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - {Effect: Allow, Principal: {Service: states.amazonaws.com}, Action: "sts:AssumeRole"}
+      Policies:
+        - PolicyName: pipeline
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ["glue:StartJobRun", "glue:GetJobRun", "glue:GetJobRuns", "glue:BatchStopJobRun"]
+                Resource: !Sub arn:aws:glue:${AWS::Region}:${AWS::AccountId}:job/order-platform-*
+              - Effect: Allow
+                Action: "s3:PutObject"
+                Resource: !Sub ${DataBucket.Arn}/pipeline_metadata/run_history/*
+
+  StateMachine:
+    Type: AWS::StepFunctions::StateMachine
+    DependsOn: [BronzeJob, SilverJob, GoldJob]
+    Properties:
+      StateMachineName: order-platform-pipeline
+      RoleArn: !GetAtt StateMachineRole.Arn
+      # deploy.ps1 inserts state_machine.asl.json here
+      DefinitionString: !Sub |
+        __STATE_MACHINE__
+
+  SchedulerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: order-platform-scheduler
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - {Effect: Allow, Principal: {Service: scheduler.amazonaws.com}, Action: "sts:AssumeRole"}
+      Policies:
+        - PolicyName: start-pipeline
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - {Effect: Allow, Action: "states:StartExecution", Resource: !Ref StateMachine}
+
+  Schedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: order-platform-daily
+      State: DISABLED
+      ScheduleExpression: cron(0 6 * * ? *)
+      ScheduleExpressionTimezone: Asia/Calcutta
+      FlexibleTimeWindow: {Mode: "OFF"}
+      Target:
+        Arn: !Ref StateMachine
+        RoleArn: !GetAtt SchedulerRole.Arn
+        Input: "{}"
+        RetryPolicy: {MaximumRetryAttempts: 0}
+
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: order-platform-alerts
+
+  AlertSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasEmail
+    Properties:
+      TopicArn: !Ref AlertTopic
+      Protocol: email
+      Endpoint: !Ref AlertEmail
+
+  FailedRunAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: order-platform-pipeline-failed
+      Namespace: AWS/States
+      MetricName: ExecutionsFailed
+      Dimensions: [{Name: StateMachineArn, Value: !Ref StateMachine}]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+
+  WorkGroup:
+    Type: AWS::Athena::WorkGroup
+    Properties:
+      Name: order-platform-wg
+      RecursiveDeleteOption: true
+      WorkGroupConfiguration:
+        EnforceWorkGroupConfiguration: true
+        PublishCloudWatchMetricsEnabled: true
+        BytesScannedCutoffPerQuery: 104857600
+        ResultConfiguration:
+          OutputLocation: !Sub s3://${DataBucket}/athena-results/
+
+  AgentRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: order-platform-agent
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {AWS: !Sub "arn:aws:iam::${AWS::AccountId}:root"}
+            Action: "sts:AssumeRole"
+      Policies:
+        - PolicyName: agent-read
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - athena:StartQueryExecution
+                  - athena:GetQueryExecution
+                  - athena:GetQueryResults
+                  - athena:StopQueryExecution
+                  - athena:GetWorkGroup
+                Resource: !Sub arn:aws:athena:${AWS::Region}:${AWS::AccountId}:workgroup/order-platform-wg
+              - Effect: Allow
+                Action: ["glue:GetDatabase", "glue:GetTable", "glue:GetTables", "glue:GetPartitions"]
+                Resource:
+                  - !Sub arn:aws:glue:${AWS::Region}:${AWS::AccountId}:catalog
+                  - !Sub arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/order_platform_gold
+                  - !Sub arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/order_platform_gold/*
+                  - !Sub arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/order_platform_ops
+                  - !Sub arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/order_platform_ops/*
+              - Effect: Allow
+                Action: ["s3:ListBucket", "s3:GetBucketLocation"]
+                Resource: !GetAtt DataBucket.Arn
+              - Effect: Allow
+                Action: "s3:GetObject"
+                Resource:
+                  - !Sub ${DataBucket.Arn}/gold/*
+                  - !Sub ${DataBucket.Arn}/quarantine/*
+                  - !Sub ${DataBucket.Arn}/pipeline_metadata/run_history/*
+                  - !Sub ${DataBucket.Arn}/athena-results/*
+              - Effect: Allow
+                Action: "s3:PutObject"
+                Resource: !Sub ${DataBucket.Arn}/athena-results/*
+
+Outputs:
+  Bucket:
+    Value: !Ref DataBucket
+  StateMachineArn:
+    Value: !Ref StateMachine

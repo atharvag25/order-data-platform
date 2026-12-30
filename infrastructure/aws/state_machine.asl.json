@@ -89,7 +89,7 @@
       "Type": "Task",
       "Resource": "arn:aws:states:::aws-sdk:s3:putObject",
       "Parameters": {
-        "Bucket": "<bucket>",
+        "Bucket": "${DataBucket}",
         "Key.$": "States.Format('pipeline_metadata/run_history/{}.jsonl', $$.Execution.Name)",
         "Body": {
           "run_id.$": "$$.Execution.Name",
@@ -107,7 +107,7 @@
       "Type": "Task",
       "Resource": "arn:aws:states:::aws-sdk:s3:putObject",
       "Parameters": {
-        "Bucket": "<bucket>",
+        "Bucket": "${DataBucket}",
         "Key.$": "States.Format('pipeline_metadata/run_history/{}.jsonl', $$.Execution.Name)",
         "Body": {
           "run_id.$": "$$.Execution.Name",
