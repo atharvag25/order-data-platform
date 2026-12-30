@@ -68,6 +68,8 @@ The queries are in [sql/business_queries.sql](sql/business_queries.sql) (DuckDB)
 
 In a separate benchmark copy of `fact_orders`, partitioning by month cut data scanned for a one-month query from 1.33 MB to 4.69 KB. The production Gold tables are not partitioned.
 
+All measured values: [docs/metrics.md](docs/metrics.md).
+
 ## Dashboard
 
 ![Dashboard page 1](docs/screenshots/Screenshot%202026-12-28%20155854.png)
